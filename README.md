@@ -26,7 +26,7 @@ Both need to be reproducible and honest about private/reserved addresses.
 Usage:
 
 ```
-python tools/enrichment/enrich.py 8.8.8.8 35.155.135.6 --format md
+python tools/enrichment/enrich.py 203.0.113.10 --format md
 python tools/timeline/timeline.py tools/timeline/sample-events.csv --gap 60 --stats --out timeline.md
 ```
 
