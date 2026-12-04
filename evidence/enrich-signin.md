@@ -1,4 +1,4 @@
-﻿# Enrichment - sign-in dataset IPs
+﻿# Enrichment - 54 IPs
 
 | ip | country | isp | proxy | hosting | status | note |
 |---|---|---|---|---|---|---|
@@ -56,5 +56,3 @@
 | 198.51.100.78 | Romania | TEST-NET-2 | False | False | ok | RFC5737 TEST-NET - geo not meaningful |
 | 198.51.100.79 | Romania | TEST-NET-2 | False | False | ok | RFC5737 TEST-NET - geo not meaningful |
 | 8.8.8.8 | United States | Google LLC | True | True | ok |  |
-
-Enriched: 54 IPs. Reserved TEST-NET=52 (geo ignored). Private=0. Control 8.8.8.8 included.

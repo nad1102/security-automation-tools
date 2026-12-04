@@ -13,8 +13,6 @@ def classify(ip):
         addr = ipaddress.ip_address(ip)
     except ValueError:
         return ""
-    if addr.is_private:
-        return "private IP - no geolocation"
     if addr.is_loopback:
         return "loopback - no geolocation"
     for net in (ipaddress.ip_network("203.0.113.0/24"),
@@ -22,6 +20,8 @@ def classify(ip):
                 ipaddress.ip_network("192.0.2.0/24")):
         if addr in net:
             return "RFC5737 TEST-NET - geo not meaningful"
+    if addr.is_private:
+        return "private IP - no geolocation"
     return ""
 
 
@@ -49,7 +49,7 @@ def main():
             print("| {q} | {c} | {i} | {p} | {h} | {s} | {n} |".format(
                 q=r.get("query"), c=r.get("country", ""),
                 i=r.get("isp", r.get("message", "")), p=r.get("proxy", ""),
-                h=r.get("hosting", ""), s=r.get("status"),
+                h=r.get("hosting", ""), s="ok" if r.get("status") == "success" else "fail",
                 n=classify(r.get("query", ""))))
     else:
         print("ip,country,isp,proxy,hosting,status,note")
@@ -57,7 +57,7 @@ def main():
             print("{q},{c},{i},{p},{h},{s},{n}".format(
                 q=r.get("query"), c=r.get("country", ""),
                 i=r.get("isp", r.get("message", "")), p=r.get("proxy", ""),
-                h=r.get("hosting", ""), s=r.get("status"),
+                h=r.get("hosting", ""), s="ok" if r.get("status") == "success" else "fail",
                 n=classify(r.get("query", ""))))
 
 
