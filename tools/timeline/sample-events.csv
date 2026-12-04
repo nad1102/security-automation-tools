@@ -1,0 +1,101 @@
+﻿"@timestamp","TimeGenerated","winlog.event_id","event.code","winlog.event_data.TargetUserName","winlog.event_data.IpAddress","winlog.event_data.Image","winlog.event_data.ParentImage","message","ResultType","Location.countryOrRegion","UserPrincipalName","source.ip","user.name"
+"2026-12-04T02:18:31.211Z",,"4776","4776","labuser",,,,"The computer attempted to validate the credentials for an account.
+
+Authentication Package:	MICROSOFT_AUTHENTICATION_PACKAGE_V1_0
+Logon Account:	labuser
+Source Workstation:	VM-SOCLAB-WIN01
+Error Code:	0x0",,,,,
+"2026-12-04T02:18:31.236Z",,"4634","4634","labuser",,,,"An account was logged off.
+
+Subject:
+	Security ID:		S-1-5-21-3455296465-3655565365-2585349865-1000
+	Account Name:		labuser
+	Account Domain:		VM-SOCLAB-WIN01
+	Logon ID:		0x10A3099
+
+Logon Type:			2
+
+This event is generated when a logon session is destroyed. It may be positively correlated with a logon event using the Logon ID value. Logon IDs are only unique between reboots on the same computer.",,,,,
+"2026-12-04T02:18:31.236Z",,"4672","4672",,,,,"Special privileges assigned to new logon.
+
+Subject:
+	Security ID:		S-1-5-21-3455296465-3655565365-2585349865-1000
+	Account Name:		labuser
+	Account Domain:		VM-SOCLAB-WIN01
+	Logon ID:		0x10A307A
+
+Privileges:		SeSecurityPrivilege
+			SeTakeOwnershipPrivilege
+			SeLoadDriverPrivilege
+			SeBackupPrivilege
+			SeRestorePrivilege
+			SeDebugPrivilege
+			SeSystemEnvironmentPrivilege
+			SeImpersonatePrivilege
+			SeDelegateSessionUserImpersonatePrivilege",,,,,
+"2026-12-04T02:18:31.236Z",,"4624","4624","labuser","-",,,"An account was successfully logged on.
+
+Subject:
+	Security ID:		S-1-5-18
+	Account Name:		VM-SOCLAB-WIN01$
+	Account Domain:		WORKGROUP
+	Logon ID:		0x3E7
+
+Logon Information:
+	Logon Type:		2
+	Restricted Admin Mode:	-
+	Virtual Account:		No
+	Elevated Token:		Yes
+
+Impersonation Level:		Impersonation
+
+New Logon:
+	Security ID:		S-1-5-21-3455296465-3655565365-2585349865-1000
+	Account Name:		labuser
+	Account Domain:		VM-SOCLAB-WIN01
+	Logon ID:		0x10A307A
+	Linked Logon ID:		0x10A3099
+	Network Account Name:	-
+	Network Account Domain:	-
+	Logon GUID:		{00000000-0000-0000-0000-000000000000}
+
+Process Information:
+	Process ID:		0x420
+	Process Name:		C:\Windows\System32\svchost.exe
+
+Network Information:
+	Workstation Name:	VM-SOCLAB-WIN01
+	Source Network Address:	-
+	Source Port:		-
+
+Detailed Authentication Information:
+	Logon Process:		Advapi  
+	Authentication Package:	Negotiate
+	Transited Services:	-
+	Package Name (NTLM only):	-
+	Key Length:		0
+
+This event is generated when a logon session is created. It is generated on the computer that was accessed.
+
+The subject fields indicate the account on the local system which requested the logon. This is most commonly a service such as the Server service, or a local process such as Winlogon.exe or Services.exe.
+
+The logon type field indicates the kind of logon that occurred. The most common types are 2 (interactive) and 3 (network).
+
+The New Logon fields indicate the account for whom the new logon was created, i.e. the account that was logged on.
+
+The network fields indicate where a remote logon request originated. Workstation name is not always available and may be left blank in some cases.
+
+The impersonation level field indicates the extent to which a process in the logon session can impersonate.
+
+The authentication information fields provide detailed information about this specific logon request.
+	- Logon GUID is a unique identifier that can be used to correlate this event with a KDC event.
+	- Transited services indicate which intermediate services have participated in this logon request.
+	- Package name indicates which sub-protocol was used among the NTLM protocols.
+	- Key length indicates the length of the generated session key. This will be 0 if no session key was requested.",,,,,
+"2026-12-04T02:18:31.236Z",,"4624","4624","labuser","-",,,"An account was successfully logged on.
+
+Subject:
+	Security ID:		S-1-5-18
+	Account Name:		VM-SOCLAB-WIN01$
+	Account Domain:		WORKGROUP
+	Logon ID:		0x3E7
