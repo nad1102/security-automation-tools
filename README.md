@@ -1,15 +1,15 @@
 # Security Automation Tools
 
 Two small triage tools used on real lab data: IP enrichment and event timeline.
-Canonical tools were executed with Python 3.12.8 (embeddable) on 2026-12-04;
+Canonical tools run on Python 3.12 (standard library only, verified with `tests/test_tools.py`);
 PowerShell equivalents are included for hosts without Python.
 
 ## Problem
 
 Analysts repeatedly need two things during triage:
 
-- enrich a list of source IPs (country/ISP/proxy/hosting) without a paid API;
-- turn a CSV export around an alert into a short timeline and gap report.
+- enrich a list of source IPs (country/ISP/proxy/hosting) without a paid API, while keeping private/reserved IPs off external lookup APIs;
+- turn a CSV export around an alert into a short, rule-aware timeline and gap report.
 
 Both need to be reproducible and honest about private/reserved addresses.
 
@@ -17,17 +17,19 @@ Both need to be reproducible and honest about private/reserved addresses.
 
 | Tool | Path | Purpose |
 |---|---|---|
-| Enrichment | `tools/enrichment/enrich.py` | batch IP lookup via ip-api.com, md/csv, flags private/TEST-NET |
-| Enrichment fallback | `tools/enrichment/enrich-inline.ps1` | PowerShell equivalent actually run on this host |
-| Timeline | `tools/timeline/timeline.py` | trigger context, span, gaps ≥ `--gap` |
-| Timeline fallback | `tools/timeline/timeline-fallback.ps1` | PowerShell equivalent actually run on this host |
+| Enrichment | `tools/enrichment/enrich.py` | batch IP lookup via ip-api.com (chunked in batches of 100), md/RFC-4180 csv (`csv.writer`), skips private/loopback/link-local/RFC5737 IPs before any HTTP call |
+| Enrichment fallback | `tools/enrichment/enrich-inline.ps1` | PowerShell equivalent with pre-API local filtering, 100-IP chunking, and single-IP `@(...)` array wrapping |
+| Timeline | `tools/timeline/timeline.py` | rule-aware trigger context (`R1`/`R1b`/`R2`/`R2a`/`R3`/`R4`/`R5`/`R6`/`R6b`/`R7`), span, gaps ≥ `--gap` |
+| Timeline fallback | `tools/timeline/timeline-fallback.ps1` | PowerShell equivalent with identical rule-aware trigger matching |
+| Unit tests | `tests/test_tools.py` | offline `unittest` suite covering IP classification, pre-API filtering, 100-IP batching, CSV quoting, and rule-aware timeline triggers |
 | Sample | `tools/timeline/sample-events.csv` | 100-event CSV sample |
 
 Usage:
 
 ```
-python tools/enrichment/enrich.py 203.0.113.10 --format md
-python tools/timeline/timeline.py tools/timeline/sample-events.csv --gap 60 --stats --out timeline.md
+python tools/enrichment/enrich.py 203.0.113.10 8.8.8.8 --format md
+python tools/timeline/timeline.py tools/timeline/sample-events.csv --rule R2 --alert-id R2-sample --gap 60 --stats --out timeline.md
+python tests/test_tools.py -v
 ```
 
 ## How I tested
@@ -52,13 +54,17 @@ Results match the PowerShell fallback: 2,000 events / 593.708 s / gap 75.802 s (
 
 ## What happened
 
-- `ip-api.com` returns a country for TEST-NET ranges (US for `203.0.113.x`,
-  Romania for `198.51.100.x`). This is **not a valid geolocation**; the tool
-  flags those rows as `RFC5737 TEST-NET - geo not meaningful`.
-- R3 timeline shows a clean 75.8 s gap and the expected 5-failure → success
-  shape; R2 traffic is dense, so no ≥60 s gap exists in that window.
-- Python was not installed system-wide; the canonical `.py` tools ran with the
-  portable embeddable 3.12.8 build, and the PS equivalents give identical numbers.
+- `enrich.py` and `enrich-inline.ps1` classify and skip RFC 1918 private,
+  loopback, link-local (`169.254.0.0/16`), and RFC 5737 TEST-NET addresses
+  **locally before any HTTP call** to `ip-api.com`, preventing internal or
+  non-routable address leakage and avoiding fake TEST-NET geolocation.
+- CSV output uses `csv.writer` so ISP strings containing commas (such as
+  `"Amazon.com, Inc."`) are properly quoted instead of splitting columns.
+- `timeline.py` and `timeline-fallback.ps1` perform rule-aware trigger
+  selection (`4625` for R1/R1b/R3, `4104` for R2/R2a, `4698` for R6b, Sysmon
+  `10` for R7) and produce clean English triage summaries.
+- R3 timeline shows a clean 75.802 s gap and the expected 4625 trigger;
+  R2 traffic triggers on the `4104` download-cradle script block with no ≥60 s gap.
 
 ## What I can do for you
 
