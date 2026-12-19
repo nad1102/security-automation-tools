@@ -1,30 +1,22 @@
 # Security Automation Tools
 
-Two small triage tools used on real lab data: IP enrichment and event timeline.
-Canonical tools run on Python 3.12 (standard library only, verified with `tests/test_tools.py`);
-PowerShell equivalents are included for hosts without Python.
+Two small CLI tools used during triage on lab data: IP enrichment and a
+rule-aware event timeline builder. The main versions run on Python 3.12 with
+only the standard library (`tests/test_tools.py`), and PowerShell fallbacks
+are included for Windows hosts without Python.
 
-## Problem
+## Tools
 
-Analysts repeatedly need two things during triage:
-
-- enrich a list of source IPs (country/ISP/proxy/hosting) without a paid API, while keeping private/reserved IPs off external lookup APIs;
-- turn a CSV export around an alert into a short, rule-aware timeline and gap report.
-
-Both need to be reproducible and honest about private/reserved addresses.
-
-## What I built
-
-| Tool | Path | Purpose |
+| Tool | Path | What it does |
 |---|---|---|
-| Enrichment | `tools/enrichment/enrich.py` | batch IP lookup via ip-api.com (chunked in batches of 100), md/RFC-4180 csv (`csv.writer`), skips private/loopback/link-local/RFC5737 IPs before any HTTP call |
-| Enrichment fallback | `tools/enrichment/enrich-inline.ps1` | PowerShell equivalent with pre-API local filtering, 100-IP chunking, and single-IP `@(...)` array wrapping |
-| Timeline | `tools/timeline/timeline.py` | rule-aware trigger context (`R1`/`R1b`/`R2`/`R2a`/`R3`/`R4`/`R5`/`R6`/`R6b`/`R7`), span, gaps ≥ `--gap` |
-| Timeline fallback | `tools/timeline/timeline-fallback.ps1` | PowerShell equivalent with identical rule-aware trigger matching |
-| Unit tests | `tests/test_tools.py` | offline `unittest` suite covering IP classification, pre-API filtering, 100-IP batching, CSV quoting, and rule-aware timeline triggers |
-| Sample | `tools/timeline/sample-events.csv` | 100-event CSV sample |
+| Enrichment | `tools/enrichment/enrich.py` | Batch IP lookup via `ip-api.com` in chunks of 100. Writes Markdown or RFC-4180 CSV (`csv.writer`). Skips private, loopback, link-local, and RFC 5737 TEST-NET IPs before any HTTP call. |
+| Enrichment fallback | `tools/enrichment/enrich-inline.ps1` | PowerShell version with the same local filtering, 100-IP batching, and single-IP `@(...)` array wrapping. |
+| Timeline | `tools/timeline/timeline.py` | Rule-aware trigger context (`R1`/`R1b`/`R2`/`R2a`/`R3`/`R4`/`R5`/`R6`/`R6b`/`R7`), total span, and gaps `>= --gap`. |
+| Timeline fallback | `tools/timeline/timeline-fallback.ps1` | PowerShell version with matching rule trigger logic. |
+| Unit tests | `tests/test_tools.py` | Offline `unittest` suite for IP classification, pre-API filtering, 100-IP batching, CSV quoting, and rule trigger matching. |
+| Sample CSV | `tools/timeline/sample-events.csv` | 100-event sample export. |
 
-Usage:
+## Quick usage
 
 ```
 python tools/enrichment/enrich.py 203.0.113.10 8.8.8.8 --format md
@@ -32,57 +24,60 @@ python tools/timeline/timeline.py tools/timeline/sample-events.csv --rule R2 --a
 python tests/test_tools.py -v
 ```
 
-## How I tested
+## Why I built them
 
-**Enrichment (W3-19-01)** — 54 unique IPs from `signin-public-2026.12.05` and
-`fixture-signin-2026.12.05`, plus `8.8.8.8` as control:
+During triage I kept repeating two steps: checking country/ISP/proxy/hosting
+for source IPs without sending internal ranges to a public API, and turning a
+CSV export around an alert into a short timeline with gap notes. Both scripts
+stick to reproducible local output and flag reserved addresses clearly instead
+of guessing geolocation.
 
-- 52 IPs are RFC 5737 TEST-NET (`203.0.113.10`, `198.51.100.20–79`);
-- 0 private (no 10/172.16/192.168) IPs in these datasets;
-- 2 meaningful: `35.155.135.6` (Amazon, hosting) and `8.8.8.8` (Google, control).
+## Test runs
 
-**Both canonical tools were executed with Python 3.12.8 (embeddable) on 2026-12-04.**
-Results match the PowerShell fallback: 2,000 events / 593.708 s / gap 75.802 s (R3);
-1,576 / 592.386 s / no gap (R2); enrich: 54 IP, 52 RFC5737 labelled non-meaningful.
+**Enrichment (W3-19-01):** 54 unique IPs from `signin-public-2026.12.05` and
+`fixture-signin-2026.12.05`, plus `8.8.8.8` as a control:
 
-**Timeline (W3-20-01)** — two CSV windows from the campaign traces:
+- 52 IPs are RFC 5737 TEST-NET (`203.0.113.10`, `198.51.100.20-79`).
+- 0 private IPs (no 10/172.16/192.168) in these datasets.
+- 2 public IPs queried: `35.155.135.6` (Amazon, hosting) and `8.8.8.8` (Google, control).
 
-| Alert | Events | Span | Gaps ≥60s |
+Both Python tools ran on Python 3.12.8 (embeddable) on 2026-12-04 and matched
+the PowerShell fallbacks: 2,000 events / 593.708 s / 75.802 s gap (R3),
+1,576 events / 592.386 s / no gap (R2), and 54 IPs with 52 RFC 5737 entries
+labeled non-meaningful.
+
+**Timeline (W3-20-01):** two CSV windows from the campaign traces:
+
+| Alert | Events | Span | Gaps >=60s |
 |---|---:|---:|---|
 | R3 brute force | 2,000 | 593.708 s | **1** (Δ=75.802 s) |
 | R2 PowerShell | 1,576 | 592.386 s | 0 (max Δ=23.98 s) |
 
-## What happened
+## Implementation notes
 
-- `enrich.py` and `enrich-inline.ps1` classify and skip RFC 1918 private,
-  loopback, link-local (`169.254.0.0/16`), and RFC 5737 TEST-NET addresses
-  **locally before any HTTP call** to `ip-api.com`, preventing internal or
-  non-routable address leakage and avoiding fake TEST-NET geolocation.
-- CSV output uses `csv.writer` so ISP strings containing commas (such as
-  `"Amazon.com, Inc."`) are properly quoted instead of splitting columns.
-- `timeline.py` and `timeline-fallback.ps1` perform rule-aware trigger
-  selection (`4625` for R1/R1b/R3, `4104` for R2/R2a, `4698` for R6b, Sysmon
-  `10` for R7) and produce clean English triage summaries.
-- R3 timeline shows a clean 75.802 s gap and the expected 4625 trigger;
-  R2 traffic triggers on the `4104` download-cradle script block with no ≥60 s gap.
-
-## What I can do for you
-
-- Build small, no-key triage tools (enrichment, timeline) and document their
-  limits instead of hiding them.
-- Turn alert windows into analyst-ready markdown with trigger context and gaps.
-- Flag meaningless enrichment results (private/reserved IPs) so they are not
-  used as real geolocation.
+- Both `enrich.py` and `enrich-inline.ps1` filter out private (RFC 1918),
+  loopback, link-local (`169.254.0.0/16`), and TEST-NET (RFC 5737) IPs before
+  calling `ip-api.com`, so internal addresses never leave the host and
+  doc-range IPs do not get bogus geo results.
+- CSV output uses `csv.writer` so ISP strings with commas (like
+  `"Amazon.com, Inc."`) stay quoted instead of breaking columns.
+- `timeline.py` and `timeline-fallback.ps1` pick trigger events per rule
+  (`4625` for R1/R1b/R3, `4104` for R2/R2a, `4698` for R6b, Sysmon `10` for R7)
+  and emit short English triage summaries.
+- In the campaign traces, R3 shows one 75.802 s gap and the expected `4625`
+  trigger; R2 triggers on the `4104` download-cradle script block with no gap
+  `>= 60 s`.
 
 ## Evidence
 
-- `evidence/enrich-signin.md` — 54 IPs, reserved/private flags.
-- `evidence/timeline-r3.md` — 2,000 events, span 593.708 s, 1 gap.
-- `evidence/timeline-r2.md` — 1,576 events, span 592.386 s, 0 gap ≥60 s.
+- `evidence/enrich-signin.md`: 54 IPs with reserved/private status flags.
+- `evidence/timeline-r3.md`: 2,000 events, span 593.708 s, 1 gap.
+- `evidence/timeline-r2.md`: 1,576 events, span 592.386 s, 0 gaps >=60 s.
 
-### Limitations
+## Limitations
 
-- Python is portable-only (embeddable 3.12.8); no system install. Both canonical
-  tools ran successfully; evidence regenerated by the Python runs.
-- ip-api is free/HTTP and rate-limited; reserved ranges have no real country.
-- R2 window has no ≥60 s gap, so only R3 demonstrates gap marking.
+- Python here is portable-only (embeddable 3.12.8) with no system install. Both
+  canonical tools ran and produced the files under `evidence/`.
+- `ip-api.com` free tier is HTTP-only and rate-limited; reserved ranges have
+  no meaningful geolocation.
+- The R2 window has no gap >=60 s, so only R3 exercises gap reporting.
